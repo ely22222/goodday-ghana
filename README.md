@@ -21,14 +21,14 @@ configured. The project is separate from the personal-details site in the
 parent folder. Its database starts empty: real shops must create accounts and
 post their own listings.
 
-Email/password shop sign-in is enabled and email confirmation is required. The
-current Supabase authentication redirect is configured for the local address
-`http://127.0.0.1:8780`. Before deployment, host the whole `surplus-saver`
-folder over HTTPS and add the production URL to Supabase Authentication's Site
-URL and allowed Redirect URLs. Configure a production email provider (SMTP)
-before onboarding shops. The project URL and browser-safe publishable key are
-stored in `supabase-config.js`; never put a `service_role` or secret key in
-that file.
+The app is hosted over HTTPS at
+`https://ely22222.github.io/goodday-ghana/` from the public
+`ely22222/goodday-ghana` GitHub repository. Supabase Authentication's Site URL
+and allowed Redirect URLs include the production site and the local test URL.
+Email/password shop sign-in is enabled and email confirmation is required.
+Configure a production email provider (SMTP) before onboarding shops. The
+project URL and browser-safe publishable key are stored in
+`supabase-config.js`; never put a `service_role` or secret key in that file.
 
 The schema enables row-level security: shop accounts can manage their own
 listings and reservations, while the public reservation function locks stock
