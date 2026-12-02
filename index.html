@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8f3">
+    <meta name="description" content="Discover local food deals and help shops sell surplus before closing.">
+    <title>Goodday — local food, less waste</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="supabase-config.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Goodday home">
+        <span class="brand-mark" aria-hidden="true">g</span>
+        <span>goodday<span class="brand-period">.</span></span>
+      </a>
+      <nav class="view-switch" aria-label="Choose a view">
+        <button class="view-button is-active" type="button" data-view="discover">Discover deals</button>
+        <button class="view-button" type="button" data-view="shop">Shop dashboard</button>
+      </nav>
+      <span class="topbar-note"><span class="status-dot"></span> A little good goes a long way</span>
+    </header>
+
+    <main>
+      <section id="discover-view" class="view-panel">
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-line"></span> GOOD FOOD FROM GHANA'S NEIGHBORHOODS</p>
+            <h1>Today's good food.<br><span>At a better price.</span></h1>
+            <p class="hero-intro">Find fresh food from local shops across Ghana. Reserve a bag, pick it up, and make less go to waste.</p>
+            <div class="hero-proof">
+              <span class="proof-icon" aria-hidden="true">✳</span>
+              <span>Good for your wallet. Good for your neighborhood.</span>
+            </div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="sun"></div>
+            <div class="art-caption">A fresh start<br>for good food.</div>
+            <div class="fruit fruit-orange"></div>
+            <div class="fruit fruit-lemon"></div>
+            <div class="fruit fruit-pear"></div>
+            <div class="leaf leaf-one"></div>
+            <div class="leaf leaf-two"></div>
+            <div class="art-sparkle sparkle-one">✳</div>
+            <div class="art-sparkle sparkle-two">✳</div>
+            <div class="art-tag">save a bag<br><strong>share the good</strong></div>
+          </div>
+        </section>
+
+        <section class="deals-section" aria-labelledby="deals-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">FRESH FINDS ACROSS GHANA</p>
+              <h2 id="deals-heading">Today's Ghana picks</h2>
+            </div>
+            <p class="deal-count" id="deal-count"></p>
+          </div>
+          <div class="filter-row" role="group" aria-label="Filter by food type and region">
+            <button class="filter-button is-active" type="button" data-filter="All">All finds <span>✳</span></button>
+            <button class="filter-button" type="button" data-filter="Ghanaian Local">Ghanaian local</button>
+            <button class="filter-button" type="button" data-filter="Continental">Continental</button>
+            <button class="filter-button" type="button" data-filter="Bakery">Bakery</button>
+            <button class="filter-button" type="button" data-filter="Produce">Produce</button>
+            <button class="filter-button" type="button" data-filter="Prepared">Prepared</button>
+            <label class="region-filter" for="region-filter">Region
+              <select id="region-filter" aria-label="Filter deals by region">
+                <option value="All">All Ghana</option>
+              </select>
+            </label>
+          </div>
+          <div id="deal-grid" class="deal-grid"></div>
+          <div id="empty-deals" class="empty-state" hidden>
+            <span class="empty-icon" aria-hidden="true">✳</span>
+            <h3>No bundles in this category just yet</h3>
+            <p>Try a different region or category, or check back later for new finds.</p>
+          </div>
+        </section>
+
+        <section class="how-it-works" aria-label="How it works">
+          <div class="how-heading">
+            <p class="eyebrow">A SMALL THING THAT ADDS UP</p>
+            <h2>Three steps to a<br>happier dinner.</h2>
+          </div>
+          <div class="how-step">
+            <span class="step-number">01</span>
+            <span class="step-icon" aria-hidden="true">⌕</span>
+            <h3>Find a good thing</h3>
+            <p>Browse what neighborhood shops have ready today.</p>
+          </div>
+          <div class="how-step">
+            <span class="step-number">02</span>
+            <span class="step-icon" aria-hidden="true">↗</span>
+            <h3>Save your spot</h3>
+            <p>Reserve a bundle before someone else scoops it up.</p>
+          </div>
+          <div class="how-step">
+            <span class="step-number">03</span>
+            <span class="step-icon" aria-hidden="true">♡</span>
+            <h3>Pick up & enjoy</h3>
+            <p>Show your pickup code at the shop. That's the good stuff.</p>
+          </div>
+        </section>
+      </section>
+
+      <section id="shop-view" class="view-panel" hidden>
+        <section id="shop-auth-panel" class="shop-auth-panel" hidden aria-labelledby="shop-auth-title">
+          <p class="eyebrow">SHOP OWNER ACCESS</p>
+          <h1 id="shop-auth-title">Sign in to your shop.</h1>
+          <p id="shop-auth-intro">Sign in to post deals and manage your shop's reservations.</p>
+          <form id="shop-auth-form">
+            <label for="shop-email">Email address</label>
+            <input id="shop-email" name="email" type="email" autocomplete="email" required>
+            <label for="shop-password">Password</label>
+            <input id="shop-password" name="password" type="password" autocomplete="current-password" minlength="6" required>
+            <button id="shop-auth-submit" class="primary-button" type="submit">Sign in</button>
+          </form>
+          <button id="shop-auth-toggle" class="text-button" type="button">New here? Create a shop account</button>
+          <p id="shop-auth-message" class="auth-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <div id="dashboard-wrap" class="dashboard-wrap" hidden>
+          <div class="dashboard-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-line"></span> YOUR LITTLE SHOP WINDOW</p>
+              <h1>Good afternoon<span class="brand-period">.</span></h1>
+              <p class="dashboard-intro">Turn today's extras into someone's next favorite find.</p>
+            </div>
+            <div class="dashboard-actions">
+              <button class="secondary-button" id="shop-sign-out" type="button" hidden>Sign out</button>
+              <button class="primary-button" id="show-deal-form" type="button"><span aria-hidden="true">＋</span> Post a deal</button>
+            </div>
+          </div>
+
+          <div class="stats-grid" aria-label="Shop summary">
+            <article class="stat-card">
+              <span class="stat-label">BUNDLES RESERVED</span>
+              <strong id="stat-reserved">0</strong>
+              <span class="stat-note">little wins today</span>
+            </article>
+            <article class="stat-card stat-card-green">
+              <span class="stat-label">EST. SALES</span>
+              <strong id="stat-sales">GH₵0.00</strong>
+              <span class="stat-note">from today's bundles</span>
+            </article>
+            <article class="stat-card stat-card-peach">
+              <span class="stat-label">PICKUPS TO GO</span>
+              <strong id="stat-pickups">0</strong>
+              <span class="stat-note">ready when they are</span>
+            </article>
+          </div>
+
+          <section class="dashboard-section" aria-labelledby="inventory-heading">
+            <div class="section-heading compact-heading">
+              <div>
+                <p class="eyebrow">ON THE MENU</p>
+                <h2 id="inventory-heading">Your live deals</h2>
+              </div>
+              <span class="subtle-count" id="live-count"></span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Bundle</th><th>Price</th><th>Availability</th><th>Status</th></tr>
+                </thead>
+                <tbody id="inventory-body"></tbody>
+              </table>
+            </div>
+            <div id="empty-inventory" class="dashboard-empty" hidden>
+              <p>No deals posted yet. Put your first end-of-day bundle up for grabs.</p>
+              <button class="text-button" type="button" data-open-form>Post your first deal <span aria-hidden="true">↗</span></button>
+            </div>
+          </section>
+
+          <section class="dashboard-section reservations-section" aria-labelledby="reservations-heading">
+            <div class="section-heading compact-heading">
+              <div>
+                <p class="eyebrow">COMING TO COLLECT</p>
+                <h2 id="reservations-heading">Recent reservations</h2>
+              </div>
+              <span class="subtle-count" id="reservation-count"></span>
+            </div>
+            <div id="reservation-list" class="reservation-list"></div>
+            <div id="empty-reservations" class="dashboard-empty" hidden>
+              <p>Reservations will show up here when someone saves a bundle.</p>
+            </div>
+          </section>
+
+          <aside class="pilot-note">
+            <span class="pilot-icon" aria-hidden="true">✳</span>
+            <div><strong id="connection-title">You're looking at the pilot version.</strong><p id="connection-message">Only this browser sees these deals. A shared backend is needed before people in different regions can browse and reserve the same listings.</p></div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <a class="brand footer-brand" href="#" aria-label="Goodday home"><span class="brand-mark" aria-hidden="true">g</span><span>goodday<span class="brand-period">.</span></span></a>
+      <span>Less waste. More good days.</span>
+      <span class="footer-seed" aria-hidden="true">✳</span>
+    </footer>
+
+    <dialog id="deal-dialog" class="deal-dialog" aria-labelledby="deal-form-title">
+      <form id="deal-form" class="deal-form">
+        <div class="dialog-heading">
+          <div><p class="eyebrow">A FRESH LITTLE OFFER</p><h2 id="deal-form-title">Post a deal</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <label>Bundle name<input name="title" maxlength="70" placeholder="e.g. The Sunday bakery bag" required></label>
+        <label>Shop name<input name="shop" maxlength="60" placeholder="e.g. Maple & Rye" required></label>
+        <label>What's inside?<textarea name="description" maxlength="180" rows="2" placeholder="A few words to help someone picture it" required></textarea></label>
+        <div class="form-pair">
+          <label>Category<select name="category" required><option>Ghanaian Local</option><option>Continental</option><option>Bakery</option><option>Produce</option><option>Prepared</option></select></label>
+          <label>Bundles available<input name="quantity" type="number" min="1" max="200" value="5" required></label>
+        </div>
+        <div class="form-pair">
+          <label>Deal price (GH₵)<input name="price" type="number" min="1" max="5000" step="0.01" placeholder="25.00" required></label>
+          <label>Usual price (GH₵)<input name="originalPrice" type="number" min="1" max="5000" step="0.01" placeholder="50.00" required></label>
+        </div>
+        <div class="form-pair">
+          <label>Town or area<input name="location" maxlength="80" placeholder="e.g. Osu" required></label>
+          <label>Region<select name="region" required><option value="">Choose a region</option></select></label>
+        </div>
+        <label>Pickup by<input name="pickupEnd" type="datetime-local" required></label>
+        <p id="deal-form-error" class="form-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="secondary-button" type="button" data-close-dialog>Not now</button>
+          <button class="primary-button" type="submit">Post this deal <span aria-hidden="true">↗</span></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="reservation-dialog" class="reservation-dialog" aria-labelledby="reservation-title">
+      <div class="reservation-success">
+        <button class="icon-button reservation-close" type="button" data-close-reservation aria-label="Close">×</button>
+        <span class="success-mark" aria-hidden="true">✓</span>
+        <p class="eyebrow">ONE LESS GOOD THING GOING TO WASTE</p>
+        <h2 id="reservation-title">It's yours<span class="brand-period">.</span></h2>
+        <p id="reservation-details" class="reservation-details"></p>
+        <div class="pickup-code-box"><span>YOUR PICKUP CODE</span><strong id="pickup-code"></strong></div>
+        <p class="reservation-reminder">Show this code at the counter when you arrive. Pay in person at pickup.</p>
+        <button class="primary-button full-button" type="button" data-close-reservation>Lovely, thanks!</button>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
