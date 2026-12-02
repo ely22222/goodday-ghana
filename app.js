@@ -4,8 +4,11 @@ const filterButtons = [...document.querySelectorAll(".filter-button")];
 const toast = document.querySelector("#toast");
 const dealDialog = document.querySelector("#deal-dialog");
 const reservationDialog = document.querySelector("#reservation-dialog");
+const paymentDialog = document.querySelector("#payment-dialog");
 const dealForm = document.querySelector("#deal-form");
+const paymentForm = document.querySelector("#payment-form");
 const dealFormError = document.querySelector("#deal-form-error");
+const paymentError = document.querySelector("#payment-error");
 const regionFilter = document.querySelector("#region-filter");
 const shopAuthPanel = document.querySelector("#shop-auth-panel");
 const dashboardWrap = document.querySelector("#dashboard-wrap");
@@ -158,6 +161,7 @@ function loadState() {
 let currentUser = null;
 let authMode = "sign-in";
 let toastTimer;
+let pendingPaymentDealId = null;
 let state = cloudMode
   ? { deals: [], shopDeals: [], reservations: [] }
   : loadState();
@@ -295,7 +299,7 @@ function renderDashboard() {
     <article class="reservation-card">
       <div class="reservation-name">${escapeHtml(reservation.dealTitle)}<span class="reservation-sub">${escapeHtml(reservation.shop)} · ${escapeHtml(formatLocation(reservation))} · ${new Date(reservation.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div>
       <div class="reservation-code">Pickup code <strong>${escapeHtml(reservation.code)}</strong></div>
-      <span class="reservation-status ${reservation.status === "picked-up" ? "picked-up" : ""}">${reservation.status === "picked-up" ? "Picked up" : "Awaiting pickup"}</span>
+      <span class="reservation-status ${reservation.status === "picked-up" ? "picked-up" : ""}">${reservation.status === "picked-up" ? "Picked up" : `${reservation.paymentStatus === "paid" ? "Paid" : "Pay at pickup"} · awaiting pickup`}</span>
       <button class="pickup-button" type="button" data-pickup="${escapeHtml(reservation.id)}" ${reservation.status === "picked-up" ? "disabled" : ""}>${reservation.status === "picked-up" ? "Collected" : "Mark picked up"}</button>
     </article>`).join("");
 }
@@ -348,6 +352,7 @@ function mapReservationRow(row) {
     price: Number(row.price_ghs),
     code: row.pickup_code,
     createdAt: row.created_at,
+    paymentStatus: row.payment_status === "paid" ? "paid" : "cash_due",
     status: row.status === "picked_up" ? "picked-up" : "reserved"
   };
 }
@@ -356,6 +361,14 @@ async function refreshCloudData() {
   if (!supabaseClient) return;
 
   try {
+    const { error: expiryError } = await supabaseClient.functions.invoke("expire-payment-holds", {
+      body: {}
+    });
+    if (expiryError) {
+      console.error("Could not release expired payment holds:", expiryError);
+      showToast("Availability may be out of date. Reload the page if a bundle looks unavailable.");
+    }
+
     const { data: dealRows, error: dealsError } = await supabaseClient
       .from("goodday_deals")
       .select("id, shop_name, title, description, category, price_ghs, usual_price_ghs, quantity, reserved_count, location, region, pickup_ends_at, created_at, active")
@@ -378,7 +391,7 @@ async function refreshCloudData() {
 
       const { data: reservationRows, error: reservationsError } = await supabaseClient
         .from("goodday_reservations")
-        .select("id, deal_id, pickup_code, status, price_ghs, created_at, deal:goodday_deals!inner(title, shop_name, location, region)")
+        .select("id, deal_id, pickup_code, payment_status, status, price_ghs, created_at, deal:goodday_deals!inner(title, shop_name, location, region)")
         .order("created_at", { ascending: false })
         .limit(100);
 
@@ -524,22 +537,12 @@ async function reserveDeal(id) {
   }
 
   if (cloudMode) {
-    try {
-      const { data, error } = await supabaseClient.rpc("goodday_reserve_deal", {
-        p_deal_id: id
-      });
-      if (error) throw error;
-      if (!data || !data.pickup_code) throw new Error("The reservation response was incomplete.");
-      await refreshCloudData();
-      document.querySelector("#reservation-title").textContent = "It's yours.";
-      document.querySelector("#reservation-details").textContent =
-        `${data.deal_title} at ${data.shop_name} · ${money(data.price_ghs)}. ${formatLocation(data)}. ${pickupTime({ pickupEnd: data.pickup_ends_at })}.`;
-      document.querySelector("#pickup-code").textContent = data.pickup_code;
-      reservationDialog.showModal();
-    } catch (error) {
-      console.error("Could not reserve the shared deal:", error);
-      showToast("That bundle couldn't be reserved. It may have just sold out; refresh and try again.");
-    }
+    pendingPaymentDealId = id;
+    paymentError.textContent = "";
+    paymentForm.reset();
+    document.querySelector("#payment-description").textContent =
+      `${deal.title} at ${deal.shop} · ${money(deal.price)}. ${formatLocation(deal)}.`;
+    paymentDialog.showModal();
     return;
   }
 
@@ -566,8 +569,69 @@ async function reserveDeal(id) {
   document.querySelector("#reservation-title").textContent = "It's yours.";
   document.querySelector("#reservation-details").textContent = `${deal.title} at ${deal.shop} · ${money(deal.price)}. ${formatLocation(deal)}. ${pickupTime(deal)}.`;
   document.querySelector("#pickup-code").textContent = reservation.code;
+  document.querySelector("#reservation-reminder").textContent = "Show this code at the counter when you arrive. Pay in person at pickup.";
   render();
   reservationDialog.showModal();
+}
+
+function showPaidReservation(reservation) {
+  document.querySelector("#reservation-title").textContent = "Payment confirmed.";
+  document.querySelector("#reservation-details").textContent =
+    `${reservation.deal_title} at ${reservation.shop_name} · ${money(reservation.price_ghs)}. ${formatLocation({ location: reservation.location, region: reservation.region })}. ${pickupTime({ pickupEnd: reservation.pickup_ends_at })}.`;
+  document.querySelector("#pickup-code").textContent = reservation.pickup_code;
+  document.querySelector("#reservation-reminder").textContent = "Your payment is confirmed. Show this pickup code at the counter when you arrive.";
+  reservationDialog.showModal();
+}
+
+async function verifyPaystackReturn() {
+  if (!cloudMode) return;
+
+  const query = new URLSearchParams(window.location.search);
+  const reference = query.get("reference") || query.get("trxref") ||
+    sessionStorage.getItem("goodday-pending-payment");
+  if (!reference) return;
+  if (!/^goodday-[0-9a-f-]{36}$/.test(reference)) {
+    sessionStorage.removeItem("goodday-pending-payment");
+    showToast("That payment reference is not valid.");
+    return;
+  }
+
+  sessionStorage.setItem("goodday-pending-payment", reference);
+  if (query.has("reference") || query.has("trxref")) {
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
+  }
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      const { data, error } = await supabaseClient.functions.invoke("verify-paystack-payment", {
+        body: { reference }
+      });
+      if (error) throw error;
+
+      if (data?.status === "paid" && data.reservation) {
+        sessionStorage.removeItem("goodday-pending-payment");
+        showPaidReservation(data.reservation);
+        return;
+      }
+      if (data?.status === "refund_pending") {
+        sessionStorage.removeItem("goodday-pending-payment");
+        showToast("The bundle could not be confirmed. If you were charged, a refund request is being processed.");
+        return;
+      }
+      if (data?.status === "failed" || data?.status === "expired") {
+        sessionStorage.removeItem("goodday-pending-payment");
+        showToast("Payment did not complete, so no reservation was made.");
+        return;
+      }
+      if (attempt < 7) await new Promise((resolve) => setTimeout(resolve, 2500));
+    } catch (error) {
+      console.error("Could not confirm the Paystack payment:", error);
+      showToast("Payment status is not confirmed yet. Reload this page in a moment to check again.");
+      return;
+    }
+  }
+
+  showToast("Payment is still processing. Reload this page in a moment to check again.");
 }
 
 function setDefaultPickupTime() {
@@ -683,12 +747,58 @@ document.querySelectorAll("[data-close-dialog]").forEach((button) => {
 document.querySelectorAll("[data-close-reservation]").forEach((button) => {
   button.addEventListener("click", () => reservationDialog.close());
 });
+document.querySelectorAll("[data-close-payment]").forEach((button) => {
+  button.addEventListener("click", () => paymentDialog.close());
+});
+paymentDialog.addEventListener("close", () => {
+  pendingPaymentDealId = null;
+});
 
 dealDialog.addEventListener("click", (event) => {
   if (event.target === dealDialog) dealDialog.close();
 });
 reservationDialog.addEventListener("click", (event) => {
   if (event.target === reservationDialog) reservationDialog.close();
+});
+paymentDialog.addEventListener("click", (event) => {
+  if (event.target === paymentDialog) paymentDialog.close();
+});
+
+paymentForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!cloudMode || !pendingPaymentDealId || !supabaseClient) {
+    paymentError.textContent = "Checkout is unavailable right now. Please reload and try again.";
+    return;
+  }
+
+  const submitButton = document.querySelector("#payment-submit");
+  submitButton.disabled = true;
+  paymentError.textContent = "";
+  try {
+    const email = String(new FormData(paymentForm).get("email") || "").trim();
+    const { data, error } = await supabaseClient.functions.invoke("create-paystack-checkout", {
+      body: {
+        deal_id: pendingPaymentDealId,
+        customer_email: email
+      }
+    });
+    if (error) throw error;
+    if (!data || !data.authorization_url) throw new Error("Paystack did not return a checkout link.");
+    if (typeof data.reference === "string") {
+      sessionStorage.setItem("goodday-pending-payment", data.reference);
+    }
+
+    const checkoutUrl = new URL(data.authorization_url);
+    if (checkoutUrl.protocol !== "https:" || checkoutUrl.hostname !== "checkout.paystack.com") {
+      throw new Error("Paystack returned an unexpected checkout link.");
+    }
+    window.location.assign(checkoutUrl.toString());
+  } catch (error) {
+    console.error("Could not start Paystack checkout:", error);
+    paymentError.textContent = "Checkout couldn't start. Payments may not be configured yet; try again later.";
+  } finally {
+    submitButton.disabled = false;
+  }
 });
 
 dealForm.addEventListener("submit", async (event) => {
@@ -789,4 +899,4 @@ populateRegionOptions();
 setAuthMode("sign-in");
 updateShopAccess();
 render();
-initializeCloud();
+initializeCloud().then(verifyPaystackReturn);

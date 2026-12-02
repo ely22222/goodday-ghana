@@ -240,9 +240,31 @@
         <h2 id="reservation-title">It's yours<span class="brand-period">.</span></h2>
         <p id="reservation-details" class="reservation-details"></p>
         <div class="pickup-code-box"><span>YOUR PICKUP CODE</span><strong id="pickup-code"></strong></div>
-        <p class="reservation-reminder">Show this code at the counter when you arrive. Pay in person at pickup.</p>
+        <p id="reservation-reminder" class="reservation-reminder">Show this code at the counter when you arrive. Pay in person at pickup.</p>
         <button class="primary-button full-button" type="button" data-close-reservation>Lovely, thanks!</button>
       </div>
+    </dialog>
+
+    <dialog id="payment-dialog" class="deal-dialog payment-dialog" aria-labelledby="payment-title">
+      <form id="payment-form" class="deal-form">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">SECURE CHECKOUT</p>
+            <h2 id="payment-title">Pay for your bundle.</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-payment aria-label="Close">×</button>
+        </div>
+        <p id="payment-description" class="payment-description"></p>
+        <label>Email for your Paystack receipt
+          <input name="email" type="email" maxlength="254" autocomplete="email" required>
+        </label>
+        <p class="payment-note">Continue to Paystack to pay by card or Mobile Money. Your pickup code appears after payment is confirmed.</p>
+        <p id="payment-error" class="form-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="secondary-button" type="button" data-close-payment>Cancel</button>
+          <button id="payment-submit" class="primary-button" type="submit">Continue to Paystack</button>
+        </div>
+      </form>
     </dialog>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
